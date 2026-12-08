@@ -38,6 +38,8 @@ Scarlet is built around a simple split: **AI agents edit the cut list, Scarlet r
 
 ---
 
+For scripted animation on Linux, [Scarlet Scene](integrations/scene-cli/README.md) renders editable scene files from the terminal.
+
 ## What Scarlet can do
 
 ### Fast, conversational editing

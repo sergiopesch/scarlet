@@ -4,6 +4,7 @@ import argparse
 import itertools
 import json
 import math
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -95,7 +96,7 @@ def main():
         parser.error("check the time, point and analysis settings (at most 2000 samples per shot)")
     # Trim before resampling so neighbouring shots do not contribute to the last sample.
     filters = f"trim=duration={a.duration},setpts=PTS-STARTPTS,fps={a.fps}:round=near,scale={a.analysis_width}:-2"
-    cmd = ["ffmpeg", "-nostdin", "-v", "error", "-ss", str(a.start), "-i", str(a.footage.resolve()),
+    cmd = [os.environ.get("FFMPEG_PATH") or "ffmpeg", "-nostdin", "-v", "error", "-ss", str(a.start), "-i", str(a.footage.resolve()),
            "-map", "0:v:0", "-vf", filters, "-c:v", "pgm", "-f", "image2pipe", "pipe:1"]
     with subprocess.Popen(cmd, stdout=subprocess.PIPE) as child:
         try:
