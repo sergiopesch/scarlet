@@ -33,6 +33,22 @@ For headless integration work, `pnpm --filter @scarlet/server start` runs the AP
 
 The desktop engine gives the native editor a separate, temporary credential at startup. YouTube sign-in, channel details and upload controls require that credential. Agent tools can compute chapters, report the number of active uploads and direct the editor to **Export → YouTube**.
 
+### Save an edit from an external client
+
+After saving the edit through MCP, use the selected project ID and the edit’s `toVersion` to deliver an MP4.
+Run this command on the computer that should receive the file. The output directory must exist.
+
+```sh
+scarlet-engine export --project "$project_id" --version "$version_id" --output ./cut.mp4
+```
+
+From a built source checkout, use `node apps/server/dist/cli.js export` with the same arguments.
+The command connects to the running desktop session by default. For a headless or remote engine,
+set `SCARLET_SERVER` and provide its workspace token in `SCARLET_TOKEN` through the caller's
+environment. Use HTTPS or a loopback tunnel for remote access. The engine reads the footage
+and renders the video. The command downloads it to the caller's filesystem and prints one JSON
+record with the project, version, render ID, absolute path and byte count. An existing file is preserved.
+
 ### Ubuntu 24.04 x86-64
 
 Install the native build dependencies and the codecs used for H.264/AAC playback in the editor.

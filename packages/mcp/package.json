@@ -10,6 +10,7 @@
   "exports": {
     ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" },
     "./cli": { "types": "./dist/cli.d.ts", "import": "./dist/cli.js" },
+    "./export-cli": { "types": "./dist/export-cli.d.ts", "import": "./dist/export-cli.js" },
     "./prompt": { "types": "./dist/prompt.d.ts", "import": "./dist/prompt.js" },
     "./media-profile": { "types": "./dist/media-profile.d.ts", "import": "./dist/media-profile.js" },
     "./gap-sound": { "types": "./dist/gap-sound.d.ts", "import": "./dist/gap-sound.js" },

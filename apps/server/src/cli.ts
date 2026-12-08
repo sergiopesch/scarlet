@@ -45,6 +45,8 @@ const HELP = `scarlet-engine <command> [options]
   serve   [--port 4000] [--data ./data] [--solo]
           Run the headless Scarlet engine (default command).
           --solo   loopback only, print SCARLET_READY {...} when up (the desktop app).
+  export  --project ID --version ID --output FILE.mp4 [--server URL]
+          Save a timeline version to this computer and print the result as JSON.
   mcp     [--server URL] [--token-file PATH] [--project ID|latest] [--data DIR] [--task ID] [--agent X] [--model M] [--workdir DIR]
           Run the Scarlet MCP server over stdio (what AI CLIs connect to). Defaults to the running Scarlet desktop app and its latest project.
 
@@ -264,6 +266,11 @@ if (command === "review-spots") {
       console.error(`[quota] ${agent}: ${err instanceof Error ? err.message : err}`);
       process.exitCode = 1;
     });
+} else if (command === "export") {
+  import("@scarlet/mcp/export-cli").then(({ runExport }) => runExport(rest)).catch(err => {
+    console.error(`[scarlet-engine export] ${err instanceof Error ? err.message : String(err)}`);
+    process.exitCode = 1;
+  });
 } else if (command === "mcp") {
   runMcp(rest).catch((err) => {
     console.error(`[scarlet-engine mcp] ${err instanceof Error ? err.message : String(err)}`);

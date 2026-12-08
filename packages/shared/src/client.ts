@@ -610,8 +610,8 @@ export class ScarletClient extends ClientTransport {
   exports() {
     return this.get<{ renders: Render[] }>("/exports");
   }
-  releaseRender(renderId: string, owner: string) {
-    return this.delete<void>(`/renders/${encodeURIComponent(renderId)}/owners/${encodeURIComponent(owner)}`);
+  releaseRender(renderId: string, owner: string, signal?: AbortSignal) {
+    return this.request<void>("DELETE", `/renders/${encodeURIComponent(renderId)}/owners/${encodeURIComponent(owner)}`, undefined, { signal });
   }
   render(renderId: string, inspectFile = false) {
     return this.withResource("renders", renderId, path => this.get<{ render: Render; fileInfo?: RenderFileInfo }>(`${path}${inspectFile ? "?inspectFile=true" : ""}`));
