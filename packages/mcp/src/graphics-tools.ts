@@ -29,6 +29,7 @@ import type { SessionErrorHelpers } from "./media-state.js";
 import type { RecordingAreas } from "./show-area.js";
 import { CAMERA_MOTION_NEXT, newCameraMotions, type CameraMotionIssue } from "./camera-motion.js";
 import { computeFramingPlan, FramingSpecSchema } from "./framing-plan.js";
+import { SceneInsert, scenePage } from "./scene-insert.js";
 import { graphicChecks, visualWords } from "./visual-cues.js";
 import { round3 } from "./analysis.js";
 import { percentBox } from "./mcp-schema.js";
@@ -164,6 +165,7 @@ export function registerGraphics(deps: GraphicsDeps) {
       graphicId: z.string().trim().min(1).max(120).optional().describe("Saved HTML graphic id (or name) inside styleGuideId"),
       fields: z.record(TemplateField).optional().describe("Slot values to fill into the saved style graphic (or basedOn graphic), e.g. headline, excerpt, highlight (string or string[]), ticker, duration-synced highlightStart/highlightEnd, entryDuration and exitDuration (seconds, when offered by the design, 0 for a cut); pass \"\" or [] to hide an optional slot. For a picture saved in the task folder pass {path: 'capture.png'} (including for web_capture or media_frame output), or pass {mediaId, t, area?} to pull a full-native-resolution lossless PNG directly from a project screen recording or camera without writing temp files. Plain strings remain literal. Supply original images or high-resolution web_capture files. A crop with too few pixels for its saved layout returns the visible and required sizes so you can recapture or reframe"),
       replacements: z.array(GraphicReplacement).max(60).optional().describe("For saved designs and their revisions, replace only visible text. Markup, styles and motion stay intact. Custom pages without a saved design also allow code replacements"),
+      scene: SceneInsert.optional().describe("Render animated cutout props over footage with keyframed movement, rotation, scale, ground shadows, optional shutter blur, a shared measured camera track and moving foreground holdouts. Pass duration and use checkTimes to inspect crossings."),
       html: z.string().min(1).max(500_000).optional().describe("Custom complete HTML document (omit when using styleGuideId + graphicId)"),
       ...(deps.caps.files ? {
         path: z.string().optional().describe("Or an HTML file in the task artifact directory"),
@@ -181,13 +183,14 @@ export function registerGraphics(deps: GraphicsDeps) {
     },
     async (args) => {
       const { jobId, styleGuideId, graphicId, fields, replacements, html, basedOn, duration, width, height, fps, name, checkAt, framing, checkTimes } = args;
+      const scene = args.scene;
       const path = (args as { path?: string }).path;
       const extraAssets = (args as { assets?: string[] }).assets;
       const waitSeconds = deps.waitLeft ? deps.waitLeft(20, 200) : 200;
       let outcome;
       let previewCameraMotion: CameraMotionIssue[] = [];
       if (jobId) {
-        if (html !== undefined || path !== undefined || styleGuideId !== undefined || graphicId !== undefined || basedOn !== undefined || framing !== undefined) {
+        if (scene || html !== undefined || path !== undefined || styleGuideId !== undefined || graphicId !== undefined || basedOn !== undefined || framing !== undefined) {
           return errorText("Pass jobId by itself to wait for a graphic render already in progress.");
         }
         outcome = await client.waitGraphicRender(deps.projectId, jobId, waitSeconds);
@@ -199,6 +202,14 @@ export function registerGraphics(deps: GraphicsDeps) {
         if (styleGuideId && (html !== undefined || path !== undefined || basedOn !== undefined)) {
           return errorText("Pass styleGuideId + graphicId without html, path, or basedOn.");
         }
+        if (scene && (html !== undefined || path !== undefined || styleGuideId || fields || replacements || extraAssets)) {
+          return errorText("Pass scene as the graphic source, with pictures inside its props.");
+        }
+        if (scene && !duration) return errorText("Pass the duration in seconds for the scene.");
+        if (scene && !deps.caps.files && scene.props.some(p => "path" in p.picture)) {
+          return errorText("Use a project mediaId for each scene picture in this session.");
+        }
+        const scenePictures = scene && await picturesInFields(Object.fromEntries(scene.props.map((p, i) => [i, p.picture])));
         const page = path ? await pageFromArtifact(path, extraAssets) : undefined;
         const pictures = fields && await picturesInFields(fields);
         let checkOps: Array<Record<string, unknown>> | undefined;
@@ -239,10 +250,12 @@ export function registerGraphics(deps: GraphicsDeps) {
           pictures: deps.caps.images,
           provenance: { name: deps.author.name, model: deps.author.model },
         }));
-        const source = page?.html ?? html;
+        const source = scene && scenePictures
+          ? scenePage(scene, scene.props.map((_, i) => String(scenePictures.fields[i])))
+          : page?.html ?? html;
         // As a file, so its line breaks arrive as written.
         if (source !== undefined) fd.append("html", new Blob([source], { type: "text/html" }), "index.html");
-        for (const asset of [...(page?.assets ?? []), ...(pictures?.assets ?? [])]) fd.append("asset", new Blob([asset.data]), asset.name);
+        for (const asset of [...(page?.assets ?? []), ...(pictures?.assets ?? []), ...(scenePictures?.assets ?? [])]) fd.append("asset", new Blob([asset.data]), asset.name);
         outcome = await client.startGraphicRender(deps.projectId, fd, waitSeconds);
       }
       if (isGraphicRenderPending(outcome)) {

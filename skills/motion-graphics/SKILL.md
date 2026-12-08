@@ -78,3 +78,34 @@ Give each graphic its own `reviewGroup` when placing it. Reuse that key for any 
 Once a graphic is in the edit, look at it across multiple beats (`timeline_frame` near the opening, right on beat transitions, and closing hold) and watch the full stretch play with the words: verify at normal viewing size (including a small player window or phone) that every frame reads in under a second with minimal text, minimal elements, and generous breathing room — if there are extra cards, badges, tabs, sentences, or competing details, strip them out and scale the main visual up before keeping it — that beat transitions switch cleanly with zero overlapping/ghosted text or sudden flashes, that it progresses in sync with the speech without cutting off mid-explanation, survives at full presence right up to any hard cut it ends on (while fading and sliding away smoothly in sync whenever the camera returns to full screen from a 1/3 or side-shifted layout), and works cleanly with the cuts, captions and other pictures round it.
 
 `graphic_render`, `graphic_get`, `faces`, `timeline_framing`, `style_guide_get`, `timeline_propose` and `timeline_frame` cover what this needs.
+
+## Put an object into a filmed shot
+
+For a cutout moving through a shot, call `graphic_render` with `scene`, `duration` and `checkTimes`. Each picture is an alpha image in the task folder or a project media frame. The scene is a transparent graphic. Place the returned media on the track above the shot with `timeline_propose`. To change its timing or mask, render the revised recipe and replace the clip's media.
+
+For example, these arguments send a spinning ball on a descending path. The polygon lets a foreground post briefly cover it. Frame coordinates are fractions from top left. The width is the picture's unscaled width. Each pose gives absolute values, and the first and last poses hold. Add zero-opacity keys for an entrance or exit inside the graphic's duration.
+
+```json
+{
+  "name": "Ball behind the post",
+  "duration": 1,
+  "checkTimes": [0.2, 0.5, 0.8],
+  "scene": {
+    "shutterSeconds": 0.0167,
+    "props": [{
+      "picture": {"path": "ball.png"},
+      "width": 0.1,
+      "keys": [
+        {"t": 0, "x": 1.1, "y": 0.22},
+        {"t": 0.5, "x": 0.5, "y": 0.31, "angle": -100},
+        {"t": 1, "x": -0.1, "y": 0.66, "angle": -200}
+      ]
+    }],
+    "holdouts": [{"keys": [{"t": 0, "points": [[0.48,0.1],[0.52,0.1],[0.52,1],[0.48,1]]}]}]
+  }
+}
+```
+
+For animation within the object, supply a sprite sheet and set its columns, rows, frame count, fps and loop. A sprite can show a ball turning in depth while its centre travels across the shot. For a banner plane, use a single transparent illustration for a rigid tow, or key the plane and banner separately for lag. For a prop close to a surface, set its optional ground shadow with `groundY`, `width`, `height` and `opacity`. Match the light direction and inspect the contact frame. List props from back to front. For a crossing behind a moving person, key the same polygon vertices along the silhouette at several times. Holdout coordinates follow the final picture, independent of the prop track.
+
+For a handheld pan, pick a textured background landmark near the object's intended depth. With Python 3, NumPy and FFmpeg installed, run `python3 tools/track-point.py shot.mp4 --start 4 --duration 2 --point 0.36 0.55` in a source checkout. Supply the resulting `track` array in `scene`; times start at the beginning of the insert. A lost or ambiguous patch stops the command. Split on cuts. For zoom and roll as well as translation, add a second landmark on the same surface with `--second-point X Y`. Perspective changes and parallax across depths require separate treatment. Compare against the plate at entry, peak motion, each occlusion and exit.

@@ -125,6 +125,26 @@ describe("graphic_render", () => {
     expect(blind.narration).toMatchObject({ version: "preview", during: "Costs", after: "less" });
   });
 
+  it("bundles a scene picture once for multiple props and rejects inconsistent foreground polygons", async () => {
+    let form: FormData | undefined;
+    routes["POST /projects/prj_1/graphics"] = init => { form = init?.body as FormData; return renderResult(); };
+    routes["GET /projects/prj_1/media/ball/frame"] = () => new Response("image bytes", { headers: { "content-type": "image/png" } });
+    const c = await connect({ fetch: fetcher, capabilities: bare });
+    const prop = { picture: { mediaId: "ball" }, width: 0.1, keys: [{ t: 0, x: 1, y: 0.3 }, { t: 1, x: 0, y: 0.5 }] };
+    const input = { duration: 1, scene: { props: [prop, prop], shutterSeconds: 1/60 } };
+    const result = await call(c, "graphic_render", input);
+    expect(result.isError).toBeFalsy();
+    expect(form!.getAll("asset")).toHaveLength(1);
+    const page = await (form!.get("html") as Blob).text();
+    expect(page).toContain('"picture":"picture-1/ball.png"');
+    expect(page).toContain("window.scarletSeek");
+    const corners = [[0,0], [0.3,0], [0.1,0.4]];
+    const mask = { keys: [{ t: 0, points: corners }, { t: 1, points: [...corners, [0,0.2]] }] };
+    const bad = await call(c, "graphic_render", { ...input, scene: { ...input.scene, holdouts: [mask] } });
+    expect(bad.isError).toBe(true);
+    expect(sentTo("POST /projects/prj_1/graphics")).toHaveLength(1);
+  });
+
   it("draws a page sent as html, aims checks at the editor's playhead, and reports what was added with its check pictures", async () => {
     let form: FormData | undefined;
     routes["POST /projects/prj_1/graphics"] = init => { form = init?.body as FormData; return renderResult({ problems: ["Image failed: a.png"], checkAt: 12 }); };
